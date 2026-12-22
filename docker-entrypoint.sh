@@ -1,10 +1,7 @@
 #!/bin/sh
-set -e
-
+set -eu
+PUID="${PUID:-1000}"
+PGID="${PGID:-1000}"
 mkdir -p /app/data
-
-echo "[OsintFlow] Sincronizando base de datos SQLite..."
-bunx prisma db push --skip-generate
-
-echo "[OsintFlow] Iniciando el servidor Next.js..."
-exec node server.js
+chown -R "$PUID:$PGID" /app/data
+exec gosu "$PUID:$PGID" "$@"

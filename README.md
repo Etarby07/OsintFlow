@@ -1,6 +1,23 @@
 # OsintFlow
 
-> Panel de control centralizado de **OSINT** (Open Source Intelligence) con una interfaz minimalista en blanco y negro. **Trece herramientas** de investigación en una sola aplicación web, lista para levantar con un único comando de Docker.
+> Panel de control centralizado de **OSINT** (Open Source Intelligence) con una interfaz minimalista en blanco y negro. **Más de 25 herramientas** de investigación en una sola aplicación web, lista para levantar con un único comando de Docker.
+
+## Despliegue rápido en CasaOS
+
+Puerto libre elegido: **18770** (siguiendo la serie 18765-18769 de las otras apps de Antonio).
+
+```bash
+sudo mkdir -p /DATA/AppData/osintflow/data
+cd /DATA/AppData/osintflow
+unzip -o osintflow-casaos.zip
+docker compose config
+docker compose up -d --build
+docker compose ps
+```
+
+Abre `http://IP-DE-TU-SERVIDOR:18770`. Deberías ver el panel de OsintFlow con buscador de herramientas. El historial se guarda en `/DATA/AppData/osintflow/data/osintflow.db`.
+
+Seguridad por defecto: los destinos privados/LAN están bloqueados (`ALLOW_PRIVATE_TARGETS=false`). Si el puerto va a ser accesible fuera de tu red local, pon un token largo en `OSINTFLOW_ACCESS_TOKEN` dentro de `docker-compose.yml` y vuelve a ejecutar `docker compose up -d`.
 
 ---
 

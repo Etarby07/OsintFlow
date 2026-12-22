@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { promises as dns } from "dns";
 import crypto from "crypto";
+import { fetchWithTimeout } from "@/lib/server/http";
 
 // Curated educational sample of well-known public data breaches.
 // This is NOT exhaustive — it simulates a local breach database for the demo.
@@ -93,10 +94,8 @@ async function gravatarCheck(email: string) {
     .digest("hex");
   const url = `https://www.gravatar.com/avatar/${hash}?d=404&s=80`;
   try {
-    const controller = new AbortController();
-    const t = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(url, { signal: controller.signal });
-    clearTimeout(t);
+    const res = await fetchWithTimeout(url, {}, 5000);
+    await res.body?.cancel().catch(() => undefined);
     return { exists: res.ok, url: `https://www.gravatar.com/avatar/${hash}?s=80` };
   } catch {
     return { exists: false, url: `https://www.gravatar.com/avatar/${hash}?s=80` };

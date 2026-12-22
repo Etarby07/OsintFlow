@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { fetchWithTimeout } from "@/lib/server/http";
 // Paste sites we generate Google dork URLs for.
 const PASTE_SITES = [
   "pastebin.com",
@@ -23,20 +24,6 @@ interface GithubItem {
   name: string;
   html_url: string;
   score?: number;
-}
-
-async function fetchWithTimeout(
-  url: string,
-  opts: RequestInit = {},
-  timeoutMs = 8000
-): Promise<Response> {
-  const controller = new AbortController();
-  const t = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...opts, signal: controller.signal });
-  } finally {
-    clearTimeout(t);
-  }
 }
 
 interface GithubResponse {

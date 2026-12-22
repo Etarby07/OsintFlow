@@ -298,6 +298,7 @@ async function extractOoxmlMetadata(
   else if (ext === "xlsx") format = "Excel (XLSX)";
   else if (ext === "pptx") format = "PowerPoint (PPTX)";
 
+  assertSafeOoxmlZip(buffer);
   const zip = await JSZip.loadAsync(buffer);
 
   // core.xml — Dublin Core + cp: namespace
@@ -373,12 +374,40 @@ async function extractOoxmlMetadata(
   return { metadata, notes, format };
 }
 
+
+function assertSafeOoxmlZip(buffer: Buffer): void {
+  // Walk the central directory and reject oversized docProps entries before
+  // JSZip decompresses them (zip-bomb guard).
+  let eocd = -1;
+  for (let i = buffer.length - 22; i >= Math.max(0, buffer.length - 65557); i--) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("Archivo ZIP no válido");
+  const entries = buffer.readUInt16LE(eocd + 10);
+  let offset = buffer.readUInt32LE(eocd + 16);
+  if (entries > 10000) throw new Error("El documento contiene demasiadas entradas");
+  for (let i = 0; i < entries; i++) {
+    if (offset + 46 > buffer.length || buffer.readUInt32LE(offset) !== 0x02014b50) throw new Error("Archivo ZIP no válido");
+    const uncompressed = buffer.readUInt32LE(offset + 24);
+    const nameLength = buffer.readUInt16LE(offset + 28);
+    const extraLength = buffer.readUInt16LE(offset + 30);
+    const commentLength = buffer.readUInt16LE(offset + 32);
+    const name = buffer.subarray(offset + 46, offset + 46 + nameLength).toString("utf8");
+    if ((name === "docProps/core.xml" || name === "docProps/app.xml") && uncompressed > 2 * 1024 * 1024) {
+      throw new Error("Metadatos OOXML demasiado grandes");
+    }
+    offset += 46 + nameLength + extraLength + commentLength;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Route handlers
 // ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
   try {
+    const contentLength = Number(req.headers.get("content-length") ?? 0);
+    if (contentLength > MAX_BYTES + 65536) return NextResponse.json({ error: "El archivo supera el tamaño máximo de 15 MB." }, { status: 413 });
     const formData = await req.formData();
     const file = formData.get("file");
     if (!(file instanceof File)) {

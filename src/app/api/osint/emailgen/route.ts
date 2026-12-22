@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { promises as dns } from "dns";
 import net from "net";
+import { assertPublicHost } from "@/lib/server/http";
 
 // Limit the number of permutations we actually SMTP-verify, to avoid being
 // flagged as abusive behaviour by the destination mail server.
@@ -38,8 +39,9 @@ function buildPermutations(
   lastRaw: string,
   domain: string
 ): string[] {
-  const first = firstRaw.toLowerCase().trim();
-  const last = lastRaw.toLowerCase().trim();
+  const clean = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 40);
+  const first = clean(firstRaw);
+  const last = clean(lastRaw);
   const f = first[0] ?? "";
   const l = last[0] ?? "";
 
@@ -163,7 +165,7 @@ function smtpRcptCheck(mxHost: string, email: string): Promise<SmtpStatus> {
     };
 
     socket.on("data", (data) => {
-      buffer += data.toString("latin1");
+      buffer = (buffer + data.toString("latin1")).slice(-8192);
       processBuffer();
     });
     socket.on("timeout", () => finish("unknown"));
@@ -213,7 +215,7 @@ export async function POST(req: NextRequest) {
         { status: 200 }
       );
     }
-    if (/\s/.test(domainRaw)) {
+    if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/.test(domainRaw.replace(/^@/, ""))) {
       return NextResponse.json(
         {
           firstName,
@@ -244,6 +246,7 @@ export async function POST(req: NextRequest) {
       const records = await dns.resolveMx(domain);
       if (records.length > 0) {
         records.sort((a, b) => a.priority - b.priority);
+        await assertPublicHost(records[0].exchange);
         mxHost = records[0].exchange;
         mxRecords = records.map((r) => `${r.exchange} (prioridad ${r.priority})`);
       }

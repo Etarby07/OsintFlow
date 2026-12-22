@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { fetchWithTimeout } from "@/lib/server/http";
 // Simple RFC 5322-ish email regex
 const EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
@@ -30,27 +31,6 @@ interface PgpResponse {
   armored?: string;
   source?: string;
   notes: string[];
-}
-
-async function fetchWithTimeout(
-  url: string,
-  opts: RequestInit = {},
-  timeoutMs = 8000
-): Promise<Response> {
-  const controller = new AbortController();
-  const t = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, {
-      ...opts,
-      signal: controller.signal,
-      headers: {
-        "User-Agent": "OsintFlow/1.0 (+https://example.com/osintflow)",
-        ...(opts.headers ?? {}),
-      },
-    });
-  } finally {
-    clearTimeout(t);
-  }
 }
 
 // Decode HTML entities and percent-encoding used in keyserver vindex output.

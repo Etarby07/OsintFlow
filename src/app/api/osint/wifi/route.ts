@@ -1,21 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { fetchWithTimeout } from "@/lib/server/http";
 // Basic MAC/BSSID validator — accepts AA:BB:CC:DD:EE:FF or AA-BB-CC-DD-EE-FF.
 const BSSID_RE = /^([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}$/;
-
-async function fetchWithTimeout(
-  url: string,
-  opts: RequestInit = {},
-  timeoutMs = 8000
-): Promise<Response> {
-  const controller = new AbortController();
-  const t = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...opts, signal: controller.signal });
-  } finally {
-    clearTimeout(t);
-  }
-}
 
 interface WigleResult {
   ssid: string;

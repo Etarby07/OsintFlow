@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { fetchWithTimeout, mapLimit, readLimitedText, TtlCache } from "@/lib/server/http";
 
 // Platforms list: name + URL builder. URL receives the alias.
 // These are public profile URL patterns; OsintFlow only checks reachability.
@@ -36,7 +37,7 @@ const PLATFORMS: { name: string; url: (alias: string) => string }[] = [
 ];
 
 // Simple in-memory cache to avoid re-checking the same alias within a session.
-const cache = new Map<string, { ts: number; data: unknown }>();
+const cache = new TtlCache<unknown>(500);
 const CACHE_TTL = 1000 * 60 * 5; // 5 min
 
 async function checkPlatform(
@@ -44,27 +45,23 @@ async function checkPlatform(
   url: string
 ): Promise<{ platform: string; url: string; exists: boolean; status: number }> {
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 6000);
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       method: "GET",
       redirect: "follow",
-      signal: controller.signal,
       headers: {
         "User-Agent":
           "Mozilla/5.0 (compatible; OsintFlow/1.0; +https://github.com/osintflow)",
         Accept: "text/html,application/xhtml+xml",
         "Accept-Language": "en-US,en;q=0.9",
       },
-    });
-    clearTimeout(timeout);
+    }, 6000);
 
     const status = res.status;
     // Heuristic: 2xx + not obviously a 404 page => candidate "found".
     let exists = status >= 200 && status < 400;
     if (exists) {
       try {
-        const text = await res.text();
+        const text = await readLimitedText(res, 131072);
         const lower = text.toLowerCase();
         // Common "not found" signals across platforms.
         if (
@@ -110,14 +107,11 @@ export async function POST(req: NextRequest) {
 
     const cacheKey = alias.toLowerCase();
     const cached = cache.get(cacheKey);
-    if (cached && Date.now() - cached.ts < CACHE_TTL) {
-      return NextResponse.json({ alias, profiles: cached.data });
-    }
+    if (cached) return NextResponse.json({ alias, profiles: cached });
 
-    const tasks = PLATFORMS.map((p) => checkPlatform(p.name, p.url(alias)));
-    const profiles = await Promise.all(tasks);
+    const profiles = await mapLimit(PLATFORMS, 8, (p) => checkPlatform(p.name, p.url(encodeURIComponent(alias))));
 
-    cache.set(cacheKey, { ts: Date.now(), data: profiles });
+    cache.set(cacheKey, profiles, CACHE_TTL);
 
     return NextResponse.json({ alias, profiles });
   } catch (err) {

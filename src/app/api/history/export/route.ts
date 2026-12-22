@@ -10,6 +10,7 @@ const TOOL_LABELS: Record<string, string> = {
 };
 
 function escapeCsv(value: string): string {
+  if (/^[=+\-@\t\r]/.test(value)) value = `'${value}`;
   if (/[",\n]/.test(value)) {
     return `"${value.replace(/"/g, '""')}"`;
   }
@@ -20,12 +21,7 @@ export async function GET(req: NextRequest) {
   try {
     const format = req.nextUrl.searchParams.get("format") ?? "json";
     const tool = req.nextUrl.searchParams.get("tool");
-    const where = tool && tool !== "all" ? { tool } : undefined;
-    const items = await db.investigation.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: 1000,
-    });
+    const items = db.list(tool, 1000);
 
     if (format === "csv") {
       const header = ["id", "tool", "toolLabel", "query", "createdAt", "results"];
@@ -35,7 +31,7 @@ export async function GET(req: NextRequest) {
           i.tool,
           TOOL_LABELS[i.tool] ?? i.tool,
           i.query,
-          i.createdAt.toISOString(),
+          i.createdAt,
           i.results,
         ]
           .map(escapeCsv)
@@ -61,7 +57,7 @@ export async function GET(req: NextRequest) {
         toolLabel: TOOL_LABELS[i.tool] ?? i.tool,
         query: i.query,
         results: safeJson(i.results),
-        createdAt: i.createdAt.toISOString(),
+        createdAt: i.createdAt,
       })),
     };
     return new NextResponse(JSON.stringify(payload, null, 2), {

@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import exifr from "exifr";
 
+const MAX_BYTES = 15 * 1024 * 1024;
+
 export async function POST(req: NextRequest) {
   try {
+    const contentLength = Number(req.headers.get("content-length") ?? 0);
+    if (contentLength > MAX_BYTES + 65536) return NextResponse.json({ error: "El archivo supera el tamaño máximo de 15 MB." }, { status: 413 });
     const formData = await req.formData();
     const file = formData.get("file");
     if (!(file instanceof File)) {
@@ -12,6 +16,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (file.size > MAX_BYTES) return NextResponse.json({ error: "El archivo supera el tamaño máximo de 15 MB." }, { status: 413 });
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
@@ -26,9 +31,6 @@ export async function POST(req: NextRequest) {
         xmp: true,
         icc: true,
         jfif: true,
-        ifd0: true,
-        ifd1: true,
-        exifIfd: true,
         mergeOutput: true,
         reviveValues: true,
       })) as Record<string, unknown>;

@@ -94,6 +94,8 @@ function isPrintable(b: number): boolean {
 
 export async function POST(req: NextRequest) {
   try {
+    const contentLength = Number(req.headers.get("content-length") ?? 0);
+    if (contentLength > MAX_BYTES + 65536) return NextResponse.json({ error: "El archivo supera el tamaño máximo de 10 MB." }, { status: 413 });
     const formData = await req.formData();
     const file = formData.get("file");
     if (!(file instanceof File)) {
@@ -172,7 +174,7 @@ export async function POST(req: NextRequest) {
     // we always get 3 bytes per pixel (R, G, B).
     let raw: { data: Buffer; info: sharp.OutputInfo };
     try {
-      raw = await sharp(buffer)
+      raw = await sharp(buffer, { limitInputPixels: 25_000_000, sequentialRead: true })
         .toColorspace("srgb")
         .removeAlpha()
         .raw()

@@ -267,15 +267,9 @@ export function HibpCheckerTool() {
 
                       {/* Description */}
                       {b.description && (
-                        <p
-                          className="text-xs text-muted-foreground leading-relaxed"
-                          dangerouslySetInnerHTML={{
-                            __html: b.description.replace(
-                              /<\/?[^>]+(>|$)/g,
-                              ""
-                            ),
-                          }}
-                        />
+                        <p className="text-xs text-muted-foreground leading-relaxed">
+                          {b.description.replace(/<\/?[^>]+(>|$)/g, "")}
+                        </p>
                       )}
                     </div>
                   </Card>

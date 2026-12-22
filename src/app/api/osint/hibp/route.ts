@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { fetchWithTimeout } from "@/lib/server/http";
 const EMAIL_RE = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 interface HibpBreach {
@@ -146,21 +147,7 @@ const COMMON_PROVIDERS = new Set([
   "proton.me",
 ]);
 
-function fetchWithTimeout(
-  url: string,
-  opts: RequestInit = {},
-  timeoutMs = 10000
-): Promise<Response> {
-  const controller = new AbortController();
-  const t = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return fetch(url, { ...opts, signal: controller.signal });
-  } finally {
-    clearTimeout(t);
-  }
-}
-
-function localMatch(email: string, notes: string[]) {
+function localMatch(email: string) {
   const domain = email.split("@")[1] ?? "";
   const matched = LOCAL_BREACHES.filter((b) => {
     if (b.domains.length === 0) {
@@ -245,7 +232,7 @@ export async function POST(req: NextRequest) {
           notes.push(
             "La API key de HaveIBeenPwned fue rechazada (401). Mostrando resultados de la base de datos local de muestra en su lugar."
           );
-          const breaches = localMatch(email, notes);
+          const breaches = localMatch(email);
           if (breaches.length === 0) {
             notes.push(
               "La base de datos local de muestra no cubre este dominio. Para una verificación completa, configura una API key válida de HaveIBeenPwned: https://haveibeenpwned.com/API/Key"
@@ -265,7 +252,7 @@ export async function POST(req: NextRequest) {
           notes.push(
             "HaveIBeenPwned limitó la tasa de peticiones (429). Mostrando resultados de la base de datos local de muestra en su lugar. Inténtalo de nuevo más tarde."
           );
-          const breaches = localMatch(email, notes);
+          const breaches = localMatch(email);
           if (breaches.length === 0) {
             notes.push(
               "La base de datos local de muestra no cubre este dominio. Para una verificación completa, configura una API key válida de HaveIBeenPwned: https://haveibeenpwned.com/API/Key"
@@ -285,7 +272,7 @@ export async function POST(req: NextRequest) {
           notes.push(
             `HaveIBeenPwned respondió con código HTTP ${res.status}. Mostrando resultados de la base de datos local de muestra en su lugar.`
           );
-          const breaches = localMatch(email, notes);
+          const breaches = localMatch(email);
           if (breaches.length === 0) {
             notes.push(
               "La base de datos local de muestra no cubre este dominio. Para una verificación completa, configura una API key válida de HaveIBeenPwned: https://haveibeenpwned.com/API/Key"
@@ -328,7 +315,7 @@ export async function POST(req: NextRequest) {
             ? "La petición a HaveIBeenPwned superó el tiempo de espera (>10s). Mostrando resultados de la base de datos local de muestra."
             : "No se pudo conectar con la API de HaveIBeenPwned. Mostrando resultados de la base de datos local de muestra."
         );
-        const breaches = localMatch(email, notes);
+        const breaches = localMatch(email);
         if (breaches.length === 0) {
           notes.push(
             "La base de datos local de muestra no cubre este dominio. Para una verificación completa, configura una API key válida de HaveIBeenPwned: https://haveibeenpwned.com/API/Key"
@@ -346,7 +333,7 @@ export async function POST(req: NextRequest) {
     }
 
     // No API key — local fallback.
-    const breaches = localMatch(email, notes);
+    const breaches = localMatch(email);
     notes.push(
       "No se configuró la variable de entorno HIBP_API_KEY. Los resultados siguientes provienen de una base de datos local de muestra (~12 brechas conocidas) y NO representan una verificación completa en tiempo real. Para una verificación completa, obtén una API key en https://haveibeenpwned.com/API/Key y configúrala como HIBP_API_KEY."
     );

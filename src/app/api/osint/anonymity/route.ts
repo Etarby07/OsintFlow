@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { fetchWithTimeout } from "@/lib/server/http";
 const IPV4_RE =
   /^(?:(?:25[0-5]|2[0-4]\d|[01]?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d?\d)$/;
 
@@ -35,20 +36,6 @@ interface TorCache {
 }
 let torCache: TorCache | null = null;
 const TOR_TTL_MS = 30 * 60 * 1000;
-
-async function fetchWithTimeout(
-  url: string,
-  opts: RequestInit = {},
-  timeoutMs = 8000
-): Promise<Response> {
-  const controller = new AbortController();
-  const t = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...opts, signal: controller.signal });
-  } finally {
-    clearTimeout(t);
-  }
-}
 
 async function getTorExitIps(): Promise<Set<string>> {
   if (torCache && Date.now() - torCache.fetchedAt < TOR_TTL_MS) {

@@ -1,23 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { fetchWithTimeout, readLimitedJson, TtlCache } from "@/lib/server/http";
+const openSkyCache = new TtlCache<unknown[]>(1);
 // Callsign: 2-3 letters followed by 1-4 digits (e.g. IBB123, AAL1234).
 const FLIGHT_RE = /^[A-Z]{2,3}\d{1,4}$/;
 // MMSI: 9 digits.
 const MMSI_RE = /^\d{9}$/;
-
-function fetchWithTimeout(
-  url: string,
-  opts: RequestInit = {},
-  timeoutMs = 15000
-): Promise<Response> {
-  const controller = new AbortController();
-  const t = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return fetch(url, { ...opts, signal: controller.signal });
-  } finally {
-    clearTimeout(t);
-  }
-}
 
 interface FlightInfo {
   callsign: string;
@@ -37,6 +25,8 @@ async function getFlight(
   notes: string[]
 ): Promise<FlightInfo | null> {
   try {
+    let states = openSkyCache.get("states");
+    if (!states) {
     const res = await fetchWithTimeout(
       "https://opensky-network.org/api/states/all",
       { headers: { Accept: "application/json" } },
@@ -52,8 +42,10 @@ async function getFlight(
       notes.push(`OpenSky respondió HTTP ${res.status}.`);
       return null;
     }
-    const data = await res.json();
-    const states = (data.states ?? []) as unknown[];
+    const data = await readLimitedJson<{ states?: unknown[] }>(res, 10_000_000);
+    states = data.states ?? [];
+    openSkyCache.set("states", states, 30_000);
+    }
     const target = callsign.toUpperCase();
     const match = states.find((s) => {
       if (!Array.isArray(s)) return false;

@@ -30,9 +30,9 @@ export function MapView({ lat, lon, label, className }: MapViewProps) {
       // Fix default marker icon paths (bundled by Leaflet).
       delete (L.Icon.Default.prototype as { _getIconUrl?: unknown })._getIconUrl;
       L.Icon.Default.mergeOptions({
-        iconRetinaUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png",
-        iconUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png",
-        shadowUrl: "https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png",
+        iconRetinaUrl: "/leaflet/marker-icon-2x.png",
+        iconUrl: "/leaflet/marker-icon.png",
+        shadowUrl: "/leaflet/marker-shadow.png",
       });
 
       map = L.map(containerRef.current, {
@@ -54,7 +54,7 @@ export function MapView({ lat, lon, label, className }: MapViewProps) {
       ).addTo(map);
 
       const marker = L.marker([lat, lon]).addTo(map);
-      if (label) marker.bindPopup(label);
+      if (label) { const el = document.createElement("div"); el.textContent = label; marker.bindPopup(el); }
     }
 
     init();
@@ -67,7 +67,7 @@ export function MapView({ lat, lon, label, className }: MapViewProps) {
       }
       mapRef.current = null;
     };
-  }, [lat, lon]);
+  }, [lat, lon, label]);
 
   return (
     <div

@@ -1,32 +1,67 @@
-# ============================================================
-# OsintFlow — docker-compose.yml
-# Levanta la aplicación completa con un único comando:
-#   docker-compose up -d
-# ============================================================
-
+name: osintflow
 services:
   osintflow:
     build:
       context: .
       dockerfile: Dockerfile
+    image: osintflow:local
+    pull_policy: never
     container_name: osintflow
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "18770:3000"
     environment:
-      - NODE_ENV=production
-      - DATABASE_URL=file:/app/data/osintflow.db
-      - NEXT_TELEMETRY_DISABLED=1
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+      DATABASE_PATH: /app/data/osintflow.db
+      PUID: "1000"
+      PGID: "1000"
+      # Optional: set a long random token if this port is reachable beyond your LAN.
+      OSINTFLOW_ACCESS_TOKEN: ""
+      # Keep false unless you deliberately want to analyse private/LAN targets.
+      ALLOW_PRIVATE_TARGETS: "false"
+      ABUSEIPDB_KEY: ""
+      HIBP_API_KEY: ""
+      NUMLOOKUP_KEY: ""
+      WIGLE_API_NAME: ""
+      WIGLE_API_KEY: ""
     volumes:
-      # Persiste la base de datos SQLite entre reinicios del contenedor.
-      - osintflow_data:/app/data
+      - /DATA/AppData/osintflow/data:/app/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 512m
+    cpus: 1.0
     healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3000/"]
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 20s
 
-volumes:
-  osintflow_data:
-    driver: local
+x-casaos:
+  id: com.etarby07.osintflow
+  main: osintflow
+  index: /
+  port_map: "18770"
+  scheme: http
+  title:
+    en_US: OsintFlow
+    es_ES: OsintFlow
+  tagline:
+    en_US: Self-hosted OSINT panel
+    es_ES: Panel OSINT autohospedado
+  description:
+    en_US: Centralised open-source intelligence tools with local history.
+    es_ES: Herramientas OSINT centralizadas con historial local.
+  author: Etarby07
+  developer: Etarby07
+  category: Utilities
+  architectures:
+    - amd64
+    - arm64

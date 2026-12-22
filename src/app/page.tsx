@@ -38,7 +38,7 @@ import {
   TOOLS,
   CATEGORY_ORDER,
 } from "@/lib/osint/types";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { Dashboard } from "@/components/osint/dashboard";
 import { WelcomeDialog } from "@/components/osint/welcome-dialog";
@@ -111,6 +111,31 @@ const ICONS: Record<ToolId, React.ElementType> = {
 
 export default function Home() {
   const [active, setActive] = useState<ToolId>("dashboard");
+  const [authState, setAuthState] = useState<"checking" | "ok" | "required">("checking");
+  const [token, setToken] = useState("");
+  const [toolSearch, setToolSearch] = useState("");
+
+  useEffect(() => {
+    const fromHash = window.location.hash.slice(1) as ToolId;
+    if (TOOLS.some((tool) => tool.id === fromHash)) queueMicrotask(() => setActive(fromHash));
+    fetch("/api/health", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setAuthState(d.authRequired && !d.authenticated ? "required" : "ok"))
+      .catch(() => setAuthState("ok"));
+  }, []);
+
+  if (authState === "required") {
+    return (
+      <main className="min-h-screen grid place-items-center bg-background text-foreground p-6">
+        <form className="w-full max-w-sm space-y-4 rounded-xl border border-border p-6" onSubmit={(e) => { e.preventDefault(); document.cookie = `osintflow_token=${encodeURIComponent(token)}; path=/; max-age=2592000; SameSite=Lax`; window.location.reload(); }}>
+          <h1 className="text-xl font-semibold">OsintFlow</h1>
+          <p className="text-sm text-muted-foreground">Introduce el token configurado en CasaOS.</p>
+          <input autoFocus type="password" value={token} onChange={(e) => setToken(e.target.value)} className="w-full rounded-md border border-border bg-background px-3 py-2" placeholder="Token de acceso" />
+          <button className="w-full rounded-md bg-foreground px-3 py-2 text-background font-medium">Entrar</button>
+        </form>
+      </main>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
@@ -131,9 +156,13 @@ export default function Home() {
               </span>
             </div>
           </div>
+          <div className="p-3 pb-0">
+            <input value={toolSearch} onChange={(e) => setToolSearch(e.target.value)} placeholder="Buscar herramienta…" className="w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring" />
+          </div>
           <nav className="flex flex-col gap-3 p-3 flex-1 overflow-y-auto">
             {CATEGORY_ORDER.map((cat) => {
-              const catTools = TOOLS.filter((t) => t.category === cat);
+              const q = toolSearch.trim().toLowerCase();
+              const catTools = TOOLS.filter((t) => t.category === cat && (!q || `${t.label} ${t.description}`.toLowerCase().includes(q)));
               if (catTools.length === 0) return null;
               return (
                 <div key={cat} className="flex flex-col gap-1">
@@ -148,7 +177,7 @@ export default function Home() {
                     return (
                       <button
                         key={tool.id}
-                        onClick={() => setActive(tool.id)}
+                        onClick={() => { setActive(tool.id); window.history.replaceState(null, "", `#${tool.id}`); }}
                         className={`flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors text-left ${
                           isActive
                             ? "bg-foreground text-background font-medium"
@@ -188,7 +217,7 @@ export default function Home() {
             return (
               <button
                 key={tool.id}
-                onClick={() => setActive(tool.id)}
+                onClick={() => { setActive(tool.id); window.history.replaceState(null, "", `#${tool.id}`); }}
                 className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-xs whitespace-nowrap transition-colors ${
                   isActive
                     ? "bg-foreground text-background font-medium"
@@ -206,7 +235,7 @@ export default function Home() {
         <main className="flex-1 flex flex-col min-w-0">
           <div className="flex-1 px-4 py-6 md:px-10 md:py-10 mt-14 md:mt-0">
             <div className="mx-auto w-full max-w-5xl">
-              {active === "dashboard" && <Dashboard onNavigate={setActive} />}
+              {active === "dashboard" && <Dashboard onNavigate={(id) => { setActive(id); window.history.replaceState(null, "", `#${id}`); }} />}
               {active === "user" && <UserSearchTool />}
               {active === "email" && <EmailAnalysisTool />}
               {active === "phone" && <PhoneLookupTool />}

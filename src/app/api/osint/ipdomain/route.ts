@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { promises as dns } from "dns";
 
+import { fetchWithTimeout } from "@/lib/server/http";
 const IP_RE =
   /^(?:(?:25[0-5]|2[0-4]\d|[01]?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|[01]?\d?\d)$/;
 const IPV6_RE = /^([0-9a-f:]+)$/i;
@@ -45,20 +46,6 @@ function cidrContains(cidr: string, ip: string): boolean {
 function isCloudflareIp(ip: string): boolean {
   if (!IP_RE.test(ip)) return false;
   return CLOUDFLARE_RANGES.some((range) => cidrContains(range, ip));
-}
-
-async function fetchWithTimeout(
-  url: string,
-  opts: RequestInit = {},
-  timeoutMs = 8000
-): Promise<Response> {
-  const controller = new AbortController();
-  const t = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...opts, signal: controller.signal });
-  } finally {
-    clearTimeout(t);
-  }
 }
 
 async function getDns(domain: string) {

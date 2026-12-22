@@ -1,22 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { fetchWithTimeout } from "@/lib/server/http";
 import {
   parsePhoneNumberFromString,
   type PhoneNumber,
 } from "libphonenumber-js";
-
-function fetchWithTimeout(
-  url: string,
-  opts: RequestInit = {},
-  timeoutMs = 8000
-): Promise<Response> {
-  const controller = new AbortController();
-  const t = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return fetch(url, { ...opts, signal: controller.signal });
-  } finally {
-    clearTimeout(t);
-  }
-}
 
 // Compact ISO-2 → country name map for the most common countries. Fallback
 // is the ISO code itself if we don't have a friendly name.
@@ -53,7 +40,6 @@ const COUNTRY_NAMES: Record<string, string> = {
   CN: "China",
   JP: "Japón",
   IN: "India",
-  BR: "Brasil",
   AU: "Australia",
   ZA: "Sudáfrica",
   MA: "Marruecos",
